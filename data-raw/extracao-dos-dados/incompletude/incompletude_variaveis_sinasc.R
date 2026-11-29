@@ -18,11 +18,14 @@ vars <- c("CONSPRENAT","ESCMAE","GESTACAO","IDADEMAE",
 
 # Inserir informações:
 # Todos os anos a serem baixados
-anos <- c(2023:2025)
+anos <- c(2022)
 # Ano baixado pelo opendatasus
-ano_opendatasus <- 2025
+anos_opendatasus <- c()
 # Links para o ano baixado pelo opendatasus
-link_opendatasus_sinasc <- "https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINASC/csv/SINASC_2025_csv.zip"
+links_opendatasus_sinasc <- c(
+  `2025` = "https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINASC/csv/SINASC_2025_csv.zip",
+  `2026` = "https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINASC/csv/SINASC_2026_csv.zip"
+)
 
 codigos_municipios <- read.csv("data-raw/extracao-dos-dados/blocos/databases_auxiliares/tabela_aux_municipios.csv") |>
   pull(codmunres) |>
@@ -33,7 +36,7 @@ df_sinasc_incompletude_aux <- data.frame(codmunres = rep(codigos_municipios, eac
 
 # Baixando os dados do SINASC (com paralelização) -------------------------
 ## Criando o planejamento dos futures
-plan(multisession)
+plan(sequential)
 options(timeout = 600)
 ## Criando uma função que baixa todos os dados necessários para um certo ano
 processa_ano <- function(ano) {
@@ -71,10 +74,13 @@ processa_ano <- function(ano) {
   # Criando uma função genérica para baixar dados pelo microdatasus
   baixa_dados <- function(ano, sistema, data_col, vars = NULL) {
     # Tratamento especial para os dados preliminares
-    if (ano == ano_opendatasus) {
+    if (ano %in% anos_opendatasus) {
       switch(sistema,
              "SINASC" = {
-               fread_retry(link_opendatasus_sinasc, sep = ";") |>
+               fread_retry(
+                 links_opendatasus_sinasc[as.character(ano)],
+                 sep = ";"
+               ) |>
                  mutate(ano = extrai_ano(.data[[data_col]])) |>
                  select(c("CODMUNRES", "ano", data_col, all_of(vars)))
              }
@@ -151,7 +157,7 @@ df_sinasc_incompletude_calculo <- df_sinasc |>
     ),
     parto_tprobson_totais = 1,
     peso_incompletos = case_when(
-      is.na(peso) ~ 1,
+      is.na(peso) | as.numeric(peso) == 9999 ~ 1,
       TRUE ~ 0
     ),
     peso_totais = 1,
@@ -166,7 +172,7 @@ df_sinasc_incompletude_calculo <- df_sinasc |>
     ),
     qtdpartnor_totais = 1,
     racacormae_incompletos = case_when(
-      is.na(racacormae) | is.na(racacormae) == 9 ~ 1,
+      is.na(racacormae) | as.numeric(racacormae) == 9 ~ 1,
       TRUE ~ 0
     ),
     racacormae_totais = 1,
@@ -204,7 +210,7 @@ df_sinasc_incompletude_calculo <- df_sinasc |>
     qtdpartces_incompletos = sum(qtdpartces_incompletos),
     qtdpartces_totais = sum(qtdpartces_totais),
     qtdpartnor_incompletos = sum(qtdpartnor_incompletos),
-    qtdpartnor_totais = sum(qtdpartnor),
+    qtdpartnor_totais = sum(qtdpartnor_totais),
     racacormae_incompletos = sum(racacormae_incompletos),
     racacormae_totais = sum(racacormae_totais),
     semagestac_incompletos = sum(semagestac_incompletos),
@@ -215,5 +221,5 @@ df_sinasc_incompletude_calculo <- df_sinasc |>
 
 df_sinasc_incompletude <- left_join(df_sinasc_incompletude_aux, df_sinasc_incompletude_calculo)
 
-write.csv(df_sinasc_incompletude, "data-raw/csv/incompletude_variaveis_sinasc_2023_2025.csv")
+write.csv(df_sinasc_incompletude, "data-raw/csv/incompletude_variaveis_sinasc_2022.csv",row.names = FALSE)
 
