@@ -102,7 +102,7 @@ tabnet_obitos_mif_maternos <- function(anos,
 ## ---------- Óbitos de Mulheres em Idade Fértil -------
 
 # Anos a serem baixados
-anos <- c(2012:2024)
+anos <- c(2024:2026)
 
 codigos_municipios <- read.csv("data-raw/extracao-dos-dados/blocos/databases_auxiliares/tabela_aux_municipios.csv") |>
   pull(codmunres) |>
@@ -138,12 +138,12 @@ df_obitos_mif_aux$TOTAL_OBITOS_MULHER_IDADE_FERTIL <- as.numeric(df_obitos_mif_a
 
 df_obitos_mif <- left_join(df_tabela_municipios, df_obitos_mif_aux)
 
-write.csv(df_obitos_mif, "data-raw/csv/incompletude_sim_obitos_mif_2012_2024.csv")
+write.csv(df_obitos_mif, "data-raw/csv/incompletude_sim_obitos_mif_2024-2026.csv")
 
 ## ---------- Óbitos Maternos -------
 
 # Anos a serem baixados
-anos <- c(2012:2024)
+anos <- c(2024:2026)
 
 codigos_municipios <- read.csv("data-raw/extracao-dos-dados/blocos/databases_auxiliares/tabela_aux_municipios.csv") |>
   pull(codmunres) |>
@@ -180,4 +180,4 @@ df_obitos_maternos_aux$ano <- as.integer(df_obitos_maternos_aux$ano)
 
 df_obitos_maternos <- left_join(df_tabela_municipios, df_obitos_maternos_aux, by = c("codmunres", "ano"))
 
-write.csv(df_obitos_maternos, "data-raw/csv/incompletude_sim_obitos_maternos_2012_2024.csv")
+write.csv(df_obitos_maternos, "data-raw/csv/incompletude_sim_obitos_maternos_2024-26.csv")
