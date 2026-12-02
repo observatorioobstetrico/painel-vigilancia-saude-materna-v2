@@ -748,7 +748,7 @@ mod_nivel_3_server <- function(id, filtros, titulo_localidade_aux){
       if (filtros()$nivel %in% c("municipal", "estadual", "regional", "nacional")) {
         base_cobertura() |>
           dplyr::filter(
-            ano >= filtros()$ano2[1] & ano <= filtros()$ano2[2],
+            ano >= filtros()$ano2[1] & ano <= min(2022, filtros()$ano2[2]),
             if (filtros()$nivel == "municipal") {
               municipio == filtros()$municipio & uf == filtros()$estado_municipio
             } else {
@@ -873,8 +873,8 @@ mod_nivel_3_server <- function(id, filtros, titulo_localidade_aux){
             )
           ) |>
           dplyr::ungroup() |>
-          dplyr::filter(ano <= ifelse(infos_indicador()$bloco == "bloco6", 2024,
-                                      ifelse(grepl("bloco4_deslocamento", infos_indicador()$bloco), 2020, 2025)))
+          dplyr::filter(ano <= ifelse(infos_indicador()$bloco == "bloco6", 2026,
+                                      ifelse(grepl("bloco4_deslocamento", infos_indicador()$bloco), 2020, 2026)))
       }
     })
 
@@ -925,7 +925,7 @@ mod_nivel_3_server <- function(id, filtros, titulo_localidade_aux){
           ) |>
           dplyr::ungroup() |>
           dplyr::filter(ano <= ifelse(infos_indicador()$bloco == "bloco6", 2024,
-                                      ifelse(grepl("bloco4_deslocamento", infos_indicador()$bloco), 2020, 2025)))
+                                      ifelse(grepl("bloco4_deslocamento", infos_indicador()$bloco), 2020, 2026)))
       }
     })
 
@@ -976,7 +976,7 @@ mod_nivel_3_server <- function(id, filtros, titulo_localidade_aux){
           ) |>
           dplyr::ungroup() |>
           dplyr::filter(ano <= ifelse(infos_indicador()$bloco == "bloco6", 2024,
-                                      ifelse(grepl("bloco4_deslocamento", infos_indicador()$bloco), 2020, 2025)))
+                                      ifelse(grepl("bloco4_deslocamento", infos_indicador()$bloco), 2020, 2026)))
       }
     })
 
@@ -986,7 +986,7 @@ mod_nivel_3_server <- function(id, filtros, titulo_localidade_aux){
         valor = c(rep(10, times = length(anos_disponiveis())), rep(5, times = length(anos_disponiveis()))),
         class = c(rep("Bom", times = length(anos_disponiveis())), rep("Excelente", times = length(anos_disponiveis())))
       ) |>
-        dplyr::filter(ano <= ifelse(grepl("bloco4_deslocamento", infos_indicador()$bloco), 2020, 2025))
+        dplyr::filter(ano <= ifelse(grepl("bloco4_deslocamento", infos_indicador()$bloco), 2020, 2026))
     })
 
     data_referencia_incompletude_blocos6 <- reactive({
@@ -996,7 +996,7 @@ mod_nivel_3_server <- function(id, filtros, titulo_localidade_aux){
         indicador = c(rep(escolha1(), times = length(anos_disponiveis())), rep(escolha2(), times = length(anos_disponiveis()))),
         class = rep("Ideal", times = length(anos_disponiveis()))
       ) |>
-        dplyr::filter(ano <= 2024)
+        dplyr::filter(ano <= 2026)
     })
 
     ## Criando os gráficos de linhas para a incompletude ----------------------
@@ -1083,7 +1083,7 @@ mod_nivel_3_server <- function(id, filtros, titulo_localidade_aux){
       #### Decidindo qual dataframe de referência de incompletude usar
       if (infos_indicador()$bloco == "bloco6") {
         data_referencia_incompletude <- data_referencia_incompletude_blocos6() |>
-          dplyr::filter(indicador == input$variavel_incompletude, ano <= 2024)
+          dplyr::filter(indicador == input$variavel_incompletude, ano <= 2026)
       } else {
         data_referencia_incompletude <- data_referencia_incompletude_blocos_gerais()
       }

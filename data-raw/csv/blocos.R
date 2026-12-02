@@ -433,8 +433,9 @@ base_garbage_code <- base_garbage_code |>
 #### Lendo o arquivo contendo todos os indicadores
 base_incompletude_antiga <- read.csv("data-raw/extracao-dos-dados/incompletude/extracao-dos-dados/bases_antigas/base_incompletude_2012_2023.csv")
 
-base_incompletude_sinasc_aux <- read.csv2("data-raw/csv/incompletude_SINASC_2012-2023.csv", sep = ",")[, -1] |>
+base_incompletude_sinasc_aux <- read.csv2("data-raw/csv/incompletude_variaveis_sinasc_2012-2026.csv", sep = ",")[, -1] |>
   janitor::clean_names() |>
+  dplyr::select(-dplyr::any_of(c("x", "v1"))) |>
   dplyr::filter(codmunres %in% tabela_aux_municipios$codmunres) |>
   dplyr::select(!c(dplyr::contains("consprenat"), dplyr::contains("idanomal"), dplyr::contains("qtdpartces"), dplyr::contains("tprobson"))) |>
   dplyr::full_join(
@@ -471,19 +472,19 @@ base_incompletude_deslocamento <- base_incompletude_deslocamento |>
 
 ### Para os indicadores de incompletude do profissional de assist --------
 #### Lendo o arquivo contendo todos os indicadores
-base_incompletude_bloco4_profissional <- read.csv("data-raw/csv/indicadores_incompletude_bloco4_profissional_2013-2023.csv") |>
+base_incompletude_bloco4_profissional <- read.csv("data-raw/csv/indicadores_incompletude_bloco4_profissional_2013-2026.csv") |>
   janitor::clean_names() |>
   dplyr::filter(codmunres %in% tabela_aux_municipios$codmunres)
 
 
 ### Para os indicadores de incompletude do SIM (bloco 6) -----------------
 #### Lendo o arquivo contendo todos os indicadores de incompletude de óbitos maternos
-base_incompletude_sim_maternos_aux <- read.csv("data-raw/csv/incompletude_sim_obitos_maternos_2012_2024.csv") |>
+base_incompletude_sim_maternos_aux <- read.csv("data-raw/csv/incompletude_sim_obitos_maternos_2012-2026.csv") |>
   janitor::clean_names() |>
   dplyr::filter(codmunres %in% tabela_aux_municipios$codmunres)
 
 #### Lendo o arquivo contendo todos os indicadores de incompletude de óbitos de MIF
-base_incompletude_sim_mif_aux <- read.csv("data-raw/csv/incompletude_sim_obitos_mif_2012_2024.csv") |>
+base_incompletude_sim_mif_aux <- read.csv("data-raw/csv/incompletude_sim_obitos_mif_2012-2026.csv") |>
   janitor::clean_names() |>
   dplyr::filter(codmunres %in% tabela_aux_municipios$codmunres)
 
@@ -500,10 +501,10 @@ base_incompletude_sim <- base_incompletude_sim |>
 
 ### Para os indicadores de incompletude do SIM (bloco 7) -----------------
 #### Lendo o arquivo contendo todos os indicadores de incompletude de morbidade neonatal
-base_incompletude_bloco7_morbidade_aux <- read.csv('data-raw/csv/indicadores_incompletude_bloco7_morbidade_2012-2025.csv')
+base_incompletude_bloco7_morbidade_aux <- read.csv('data-raw/csv/indicadores_incompletude_bloco7_morbidade_2012-2026.csv')
 
 #### Lendo o arquivo contendo todos os indicadores de incompletude das outras abas
-base_incompletude_bloco7_outros_aux <- read.csv('data-raw/csv/indicadores_incompletude_bloco7_2012-2025.csv') |>
+base_incompletude_bloco7_outros_aux <- read.csv('data-raw/csv/indicadores_incompletude_bloco7_2012-2026.csv') |>
   dplyr::mutate(across(everything(), ~tidyr::replace_na(.x, 0)))
 
 #### Juntando as duas bases
