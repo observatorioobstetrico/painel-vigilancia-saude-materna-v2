@@ -2260,7 +2260,7 @@ mod_nivel_1_server <- function(id, filtros) {
         dplyr::group_by(ano) |>
         dplyr::summarise(
           total_de_nascidos_vivos = sum(total_de_nascidos_vivos),
-          porc_menor20 = round(sum(nvm_menor_que_20)/sum(populacao_feminina_10_a_14 + populacao_feminina_15_a_19)*1000, 1),
+          porc_menor20 = round(sum(nvm_menor_que_20)/(sum(populacao_feminina_10_a_14) + sum(populacao_feminina_15_a_19))*1000, 1),
           porc_mais_3pt = round(sum(mulheres_com_mais_de_tres_partos_anteriores)/total_de_nascidos_vivos*100, 1),
           tx_abortos_mil_mulheres_valor_medio_sus = round((((sum(abortos_sus_menor_30[ano >= 2015 & ano <= 2025]) * 0.9) + (sum(abortos_sus_30_a_39[ano >= 2015 & ano <= 2025]) * 0.85) + (sum(abortos_sus_40_a_49[ano >= 2015 & ano <= 2025]) * 0.75)) * 4) / sum(pop_fem_sus_10_49[ano >= 2015 & ano <= 2025]) * 1000, 1),
           tx_abortos_mil_mulheres_valor_medio_ans = round((((sum(abortos_ans_menor_30[ano >= 2015 & ano <= 2025]) * 0.9) + (sum(abortos_ans_30_a_39[ano >= 2015 & ano <= 2025]) * 0.85) + (sum(abortos_ans_40_a_49[ano >= 2015 & ano <= 2025]) * 0.75)) * 5) / sum(pop_fem_ans_10_49[ano >= 2015 & ano <= 2025]) * 1000, 1),
