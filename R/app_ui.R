@@ -278,9 +278,9 @@ constroi_app_ui <- function(request) {
                   numericInput(
                     inputId = "ano",
                     label = HTML("<span class = 'fonte-muito-grande'> Ano </span>"),
-                    value = 2025,
+                    value = 2026,
                     min = 2012,
-                    max = 2025,
+                    max = 2026,
                     step = 1,
                     width = "95%"
                   )
@@ -293,8 +293,8 @@ constroi_app_ui <- function(request) {
                       "<span class = 'fonte-muito-grande'> Período de análise </span>"
                     ),
                     min = 2012,
-                    max = 2025,
-                    value = c(2012, 2025),
+                    max = 2026,
+                    value = c(2012, 2026),
                     step = 1,
                     sep = '',
                     width = "90%"
@@ -471,7 +471,7 @@ constroi_app_ui <- function(request) {
                   HTML(
                     "
                     <div style = 'text-align: left;'> <b class = 'fonte-grande'>
-                        <i class='fa-solid fa-circle-info'></i> &nbsp; Os dados de 2025 são preliminares
+                        <i class='fa-solid fa-circle-info'></i> &nbsp; Os dados de 2025 e 2026 são preliminares
                     </b> </div>
                     <span style='display: block; margin-bottom: 15px;'> </span>
                   "
