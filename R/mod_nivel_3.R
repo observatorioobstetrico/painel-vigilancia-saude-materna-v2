@@ -2239,7 +2239,7 @@ mod_nivel_3_server <- function(id, filtros, titulo_localidade_aux){
         if (filtros()$nivel %in% c("estadual", "regional", "nacional")) {
           dplyr::full_join(data_grafico_serie(), data_rmm_corrigida_aux(), by = "ano") |>
             dplyr::mutate(
-              rmm = ifelse(ano <= 2022, RMM, indicador)
+              rmm = ifelse(ano <= 2024, RMM, indicador)
             )
         } else {
           data_grafico_serie() |>

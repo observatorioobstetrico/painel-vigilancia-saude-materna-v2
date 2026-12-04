@@ -2261,11 +2261,13 @@ mod_nivel_1_server <- function(id, filtros) {
         dplyr::summarise(
           total_de_nascidos_vivos = sum(total_de_nascidos_vivos),
           porc_menor20 = if (
-            sum(populacao_feminina_10_a_14 + populacao_feminina_15_a_19) > 0
+            sum(populacao_feminina_10_a_14) +
+            sum(populacao_feminina_15_a_19) > 0
           ) {
             round(
               sum(nvm_menor_que_20) /
-                sum(populacao_feminina_10_a_14 + populacao_feminina_15_a_19) * 1000,
+                (sum(populacao_feminina_10_a_14) +
+                   sum(populacao_feminina_15_a_19)) * 1000,
               1
             )
           } else {
