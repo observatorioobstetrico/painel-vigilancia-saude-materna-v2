@@ -5,6 +5,7 @@ library(data.table)
 library(janitor)
 library(tidyr)
 library(readxl)
+library(read.dbc)
 
 ####### INCOMPLETUDE FETAL
 
@@ -36,11 +37,32 @@ df_dofet_consolidado <- fetch_datasus(
     obitoparto = as.numeric(obitoparto)
   )
 
-df_sim_dofet_2025 <- fread("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/csv/DO25OPEN_csv.zip") |>
-  clean_names() |>
-  filter(tipobito == "1") |>
-  select(codmunres, dtobito, peso, gestacao, semagestac, obitoparto) |>
-  mutate(
+link_opendatasus_sim <- c(
+  "2025" = "ftp://ftp.datasus.gov.br/dissemin/publicos/SIM/PRELIM/DOFET/DOFET25.dbc",
+  "2026" = "ftp://ftp.datasus.gov.br/dissemin/publicos/SIM/PRELIM/DOFET/DOFET26.dbc"
+)
+
+# Baixar os arquivos como binários
+download.file(
+  link_opendatasus_sim["2025"],
+  destfile = "DOFET25.dbc",
+  mode = "wb",
+  method = "libcurl"
+)
+
+download.file(
+  link_opendatasus_sim["2026"],
+  destfile = "DOFET26.dbc",
+  mode = "wb",
+  method = "libcurl"
+)
+
+# Ler os arquivos DBC
+df_sim_dofet_2025 <- read.dbc::read.dbc("DOFET25.dbc") |>
+  janitor::clean_names() |>
+  dplyr::select(codmunres, dtobito, peso, gestacao, semagestac, obitoparto) |>
+  dplyr::mutate(
+    dtobito = as.character(dtobito),
     ano = as.numeric(substr(dtobito, nchar(dtobito) - 3, nchar(dtobito))),
     peso = as.numeric(peso),
     semagestac = as.numeric(semagestac),
@@ -48,12 +70,11 @@ df_sim_dofet_2025 <- fread("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br
     obitoparto = as.numeric(obitoparto)
   )
 
-
-df_sim_dofet_2026 <- fread("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/csv/Mortalidade_Geral_2026_csv.zip") |>
-  clean_names() |>
-  filter(tipobito == "1") |>
-  select(codmunres, dtobito, peso, gestacao, semagestac, obitoparto) |>
-  mutate(
+df_sim_dofet_2026 <- read.dbc::read.dbc("DOFET26.dbc") |>
+  janitor::clean_names() |>
+  dplyr::select(codmunres, dtobito, peso, gestacao, semagestac, obitoparto) |>
+  dplyr::mutate(
+    dtobito = as.character(dtobito),
     ano = as.numeric(substr(dtobito, nchar(dtobito) - 3, nchar(dtobito))),
     peso = as.numeric(peso),
     semagestac = as.numeric(semagestac),
