@@ -14,25 +14,43 @@ codigos_municipios <- read.csv(
 
 ## Criando um data.frame auxiliar que possui uma linha para cada combinação de município e ano
 df_aux_municipios <- data.frame(
-  codmunres = rep(codigos_municipios, each = length(2023:2025)),
-  ano = 2023:2025
+  codmunres = rep(codigos_municipios, each = length(2024:2026)),
+  ano = 2024:2026
 )
 
 
 # Para os dados de mortalidade materna ------------------------------------
 ## Baixando os dados consolidados do SIM-DOMAT
 df_sim_domat_consolidados <- fetch_datasus(
-  year_start = 2023,
+  year_start = 2024,
   year_end = 2024,
   information_system = "SIM-DOMAT"
 )
 
-## Baixando os dados preliminares do SIM
-df_sim_2024 <- fread("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/csv/DO25OPEN_csv.zip") |>
+## Baixando os dados preliminares do SIM de 2025
+df_sim_2025 <- fread("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/csv/DO25OPEN_csv.zip") |>
   mutate_if(is.numeric, as.character)
 
 ## Filtrando, nos dados preliminares, apenas os óbitos maternos
-df_sim_domat_preliminares <- df_sim_2024 |>
+df_sim_domat_preliminares_2025 <- df_sim_2025 |>
+  filter(
+    SEXO == "2",
+    ((CAUSABAS >= "O000"  &  CAUSABAS <= "O959") |
+       (CAUSABAS >= "O980"  &  CAUSABAS <= "O999") |
+       (CAUSABAS == "A34" & OBITOPUERP != "2") |
+       ((CAUSABAS >= "B200"  &  CAUSABAS <= "B249") & (OBITOGRAV == "1" | OBITOPUERP == "1")) |
+       (CAUSABAS == "D392" & (OBITOGRAV == "1" | OBITOPUERP == "1")) |
+       (CAUSABAS == "E230" & (OBITOGRAV == "1" | OBITOPUERP == "1")) |
+       ((CAUSABAS >= "F530"  &  CAUSABAS <= "F539") & (OBITOPUERP != "2")) |
+       (CAUSABAS == "M830" & OBITOPUERP != "2"))
+  )
+
+## Baixando os dados preliminares do SIM de 2025
+df_sim_2026 <- fread("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/csv/Mortalidade_Geral_2026_csv.zip") |>
+  mutate_if(is.numeric, as.character)
+
+## Filtrando, nos dados preliminares, apenas os óbitos maternos
+df_sim_domat_preliminares_2026 <- df_sim_2026 |>
   filter(
     SEXO == "2",
     ((CAUSABAS >= "O000"  &  CAUSABAS <= "O959") |
@@ -46,9 +64,14 @@ df_sim_domat_preliminares <- df_sim_2024 |>
   )
 
 ## Juntando os dados preliminares e consolidados
+df_sim_domat_preliminares <- full_join(
+  df_sim_domat_preliminares_2025,
+  df_sim_domat_preliminares_2026
+)
+
 df_sim_domat <- full_join(
-  df_sim_domat_consolidados,
-  df_sim_domat_preliminares
+  df_sim_domat_preliminares,
+  df_sim_domat_consolidados
 )
 
 ## Baixando os dados consolidados do SINASC
@@ -60,19 +83,29 @@ df_sinasc_consolidados <- fetch_datasus(
 )
 
 ## Baixando os dados preliminares do SINASC
-df_sinasc_preliminares <- fread("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINASC/csv/SINASC_2025_csv.zip") |>
+df_sinasc_preliminares_2025 <- fread("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINASC/csv/SINASC_2025_csv.zip") |>
+  select(CODMUNRES, DTNASC) |>
+  mutate_if(is.numeric, as.character)
+
+## Baixando os dados preliminares do SINASC
+df_sinasc_preliminares_2026 <- fread("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SINASC/csv/SINASC_2026_csv.zip") |>
   select(CODMUNRES, DTNASC) |>
   mutate_if(is.numeric, as.character)
 
 ## Juntando os dados preliminares e consolidados
+df_sinasc_preliminares <- full_join(
+  df_sinasc_preliminares_2025,
+  df_sinasc_preliminares_2026
+)
+
 df_sinasc <- full_join(
-  df_sinasc_consolidados,
-  df_sinasc_preliminares
+  df_sinasc_preliminares,
+  df_sinasc_consolidados
 )
 
 ## Removendo arquivos já utilizados e limpando a memória
-rm(df_sim_2024, df_sim_domat_consolidados, df_sim_domat_preliminares, df_sinasc_consolidados, df_sinasc_preliminares)
-gc()
+#rm(df_sim_2024, df_sim_domat_consolidados, df_sim_domat_preliminares, df_sinasc_consolidados, df_sinasc_preliminares)
+#gc()
 
 ## Criando as variáveis necessárias
 ### Para o SIM
@@ -140,7 +173,7 @@ df_bloco6_mortalidade <- left_join(
 )
 
 ## Exportando os dados
-write.csv(df_bloco6_mortalidade, 'data-raw/csv/indicadores_bloco6_mortalidade_materna_2023-2025.csv', row.names = FALSE)
+write.csv(df_bloco6_mortalidade, 'data-raw/csv/indicadores_bloco6_mortalidade_materna_2024-2026.csv', row.names = FALSE)
 
 
 ################## DADOS DE RMM CORRIGIDOS
