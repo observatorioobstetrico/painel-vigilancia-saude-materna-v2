@@ -7,7 +7,7 @@ library(microdatasus)
 # Criando alguns objetos auxiliares ---------------------------------------
 ## Criando um objeto que recebe os códigos dos municípios que utilizamos no painel
 codigos_municipios <- read.csv(
-  "data-raw/extracao-dos-dados/blocos/databases_auxiliares/tabela_aux_municipios.csv"
+  "data-raw/extracao-dos-dados/blocos/databases_auxiliares/tabela_aux_municipios_teste.csv"
 ) |>
   pull(codmunres) |>
   as.character()
@@ -16,7 +16,8 @@ codigos_municipios <- read.csv(
 df_aux_municipios <- data.frame(
   codmunres = rep(codigos_municipios, each = length(2024:2026)),
   ano = 2024:2026
-)
+) |>
+  filter(codmunres != "510183" | ano >= 2025)
 
 
 # Para os dados de mortalidade materna ------------------------------------
@@ -27,12 +28,17 @@ df_sim_domat_consolidados <- fetch_datasus(
   information_system = "SIM-DOMAT"
 )
 
-## Baixando os dados preliminares do SIM de 2025
-df_sim_2025 <- fread("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/csv/DO25OPEN_csv.zip") |>
+
+## Baixando os dados preliminares do SIM de 2025 e 2026
+df_sim_preliminares <- fetch_datasus(
+  year_start = 2025,
+  year_end = 2026,
+  information_system = "SIM-DO"
+) |>
   mutate_if(is.numeric, as.character)
 
 ## Filtrando, nos dados preliminares, apenas os óbitos maternos
-df_sim_domat_preliminares_2025 <- df_sim_2025 |>
+df_sim_domat_preliminares <- df_sim_preliminares |>
   filter(
     SEXO == "2",
     ((CAUSABAS >= "O000"  &  CAUSABAS <= "O959") |
@@ -41,37 +47,25 @@ df_sim_domat_preliminares_2025 <- df_sim_2025 |>
        ((CAUSABAS >= "B200"  &  CAUSABAS <= "B249") & (OBITOGRAV == "1" | OBITOPUERP == "1")) |
        (CAUSABAS == "D392" & (OBITOGRAV == "1" | OBITOPUERP == "1")) |
        (CAUSABAS == "E230" & (OBITOGRAV == "1" | OBITOPUERP == "1")) |
-       ((CAUSABAS >= "F530"  &  CAUSABAS <= "F539") & (OBITOPUERP != "2")) |
+       ((CAUSABAS >= "F530"  &  CAUSABAS <= "F539") & OBITOPUERP != "2") |
        (CAUSABAS == "M830" & OBITOPUERP != "2"))
   )
 
-## Baixando os dados preliminares do SIM de 2025
-df_sim_2026 <- fread("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/csv/Mortalidade_Geral_2026_csv.zip") |>
-  mutate_if(is.numeric, as.character)
 
-## Filtrando, nos dados preliminares, apenas os óbitos maternos
-df_sim_domat_preliminares_2026 <- df_sim_2026 |>
-  filter(
-    SEXO == "2",
-    ((CAUSABAS >= "O000"  &  CAUSABAS <= "O959") |
-       (CAUSABAS >= "O980"  &  CAUSABAS <= "O999") |
-       (CAUSABAS == "A34" & OBITOPUERP != "2") |
-       ((CAUSABAS >= "B200"  &  CAUSABAS <= "B249") & (OBITOGRAV == "1" | OBITOPUERP == "1")) |
-       (CAUSABAS == "D392" & (OBITOGRAV == "1" | OBITOPUERP == "1")) |
-       (CAUSABAS == "E230" & (OBITOGRAV == "1" | OBITOPUERP == "1")) |
-       ((CAUSABAS >= "F530"  &  CAUSABAS <= "F539") & (OBITOPUERP != "2")) |
-       (CAUSABAS == "M830" & OBITOPUERP != "2"))
-  )
+df_sim_domat <- bind_rows(
+  df_sim_domat_preliminares |>
+    mutate(
+      CODMUNRES = as.character(CODMUNRES),
+      DTOBITO = as.character(DTOBITO),
+      CAUSABAS = as.character(CAUSABAS)
+    ),
 
-## Juntando os dados preliminares e consolidados
-df_sim_domat_preliminares <- full_join(
-  df_sim_domat_preliminares_2025,
-  df_sim_domat_preliminares_2026
-)
-
-df_sim_domat <- full_join(
-  df_sim_domat_preliminares,
-  df_sim_domat_consolidados
+  df_sim_domat_consolidados |>
+    mutate(
+      CODMUNRES = as.character(CODMUNRES),
+      DTOBITO = as.character(DTOBITO),
+      CAUSABAS = as.character(CAUSABAS)
+    )
 )
 
 ## Baixando os dados consolidados do SINASC
