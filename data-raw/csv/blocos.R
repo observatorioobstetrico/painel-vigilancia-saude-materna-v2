@@ -378,8 +378,12 @@ bloco7_principais_perinatal <- bloco7_principais_perinatal |>
 ## Para o bloco 7 (aba morbidade neonatal)  -------------------------------
 ### Para os indicadores originais -----------------------------------------
 #### Lendo o arquivo contendo todos os indicadores
-bloco7_morbidade_neonatal_aux <- read.csv("data-raw/csv/indicadores_bloco7_morbidade_neonatal_2012-2025.csv") |>
-  dplyr::left_join(bloco7_neonatal_aux |> dplyr::select(codmunres, ano, total_de_nascidos_vivos))
+bloco7_morbidade_neonatal_aux <- read.csv("data-raw/csv/indicadores_bloco7_morbidade_neonatal_2012-2026.csv") |>
+  dplyr::select(-dplyr::any_of("total_de_nascidos_vivos")) |>
+  dplyr::left_join(
+    bloco7_neonatal_aux |> dplyr::select(codmunres, ano, total_de_nascidos_vivos),
+    by = c("codmunres", "ano")
+  )
 
 #### Adicionando as informações dos municípios
 bloco7_morbidade_neonatal <- dplyr::left_join(bloco7_morbidade_neonatal_aux, tabela_aux_municipios, by = "codmunres")
@@ -391,7 +395,7 @@ bloco7_morbidade_neonatal <- bloco7_morbidade_neonatal |>
 
 ### Para os indicadores de causas evitáveis e causas principais -----------
 #### Lendo o arquivo contendo todos os indicadores
-bloco7_dist_morbidade_aux <- read.csv("data-raw/csv/indicadores_bloco7_distribuicao_morbidade_neonatal_2012-2025.csv") |>
+bloco7_dist_morbidade_aux <- read.csv("data-raw/csv/indicadores_bloco7_distribuicao_morbidade_neonatal_2012-2026.csv") |>
   dplyr::left_join(bloco7_neonatal_aux |> dplyr::select(codmunres, ano, total_de_nascidos_vivos))
 
 #### Adicionando as informações dos municípios
@@ -459,8 +463,7 @@ base_incompletude_sinasc <- base_incompletude_sinasc |>
 ### Para os indicadores de incompletude do deslocamento ------------------
 #### Lendo o arquivo contendo todos os indicadores
 base_incompletude_deslocamento_aux <- read.csv("data-raw/csv/incompletitude_indicadores_deslocamento_parto.csv") |>
-  janitor::clean_names() |>
-  dplyr::select(!uf)
+  janitor::clean_names()
 
 ### Adicionando as informações dos municípios
 base_incompletude_deslocamento <- dplyr::left_join(base_incompletude_deslocamento_aux, tabela_aux_municipios, by = "codmunres")
