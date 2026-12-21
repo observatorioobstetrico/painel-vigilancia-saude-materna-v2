@@ -463,7 +463,8 @@ base_incompletude_sinasc <- base_incompletude_sinasc |>
 ### Para os indicadores de incompletude do deslocamento ------------------
 #### Lendo o arquivo contendo todos os indicadores
 base_incompletude_deslocamento_aux <- read.csv("data-raw/csv/incompletitude_indicadores_deslocamento_parto.csv") |>
-  janitor::clean_names()
+  janitor::clean_names() |>
+  dplyr::select(-dplyr::any_of("uf"))
 
 ### Adicionando as informações dos municípios
 base_incompletude_deslocamento <- dplyr::left_join(base_incompletude_deslocamento_aux, tabela_aux_municipios, by = "codmunres")
@@ -475,9 +476,17 @@ base_incompletude_deslocamento <- base_incompletude_deslocamento |>
 
 ### Para os indicadores de incompletude do profissional de assist --------
 #### Lendo o arquivo contendo todos os indicadores
-base_incompletude_bloco4_profissional <- read.csv("data-raw/csv/indicadores_incompletude_bloco4_profissional_2013-2026.csv") |>
+base_incompletude_bloco4_profissional_aux <- read.csv("data-raw/csv/indicadores_incompletude_bloco4_profissional_2013-2026.csv") |>
   janitor::clean_names() |>
   dplyr::filter(codmunres %in% tabela_aux_municipios$codmunres)
+
+#### Adicionando as informações dos municípios
+base_incompletude_bloco4_profissional <- dplyr::left_join(base_incompletude_bloco4_profissional_aux, tabela_aux_municipios, by = "codmunres")
+base_incompletude_bloco4_profissional <- base_incompletude_bloco4_profissional |>
+  dplyr::select(
+    ano, codmunres, municipio, grupo_kmeans, uf, regiao, cod_r_saude, r_saude, cod_macro_r_saude, macro_r_saude,
+    (which(names(base_incompletude_bloco4_profissional) == "ano") + 1):(which(names(base_incompletude_bloco4_profissional) == "municipio") - 1)
+  )
 
 
 ### Para os indicadores de incompletude do SIM (bloco 6) -----------------
@@ -523,24 +532,16 @@ base_incompletude_bloco7 <- base_incompletude_bloco7 |>
 
 
 ### Juntando todas as bases de incompletude em uma base única ------------
-base_incompletude <- dplyr::full_join(
-  dplyr::full_join(
-    dplyr::full_join(
-      dplyr::full_join(
-        dplyr::full_join(
-          base_incompletude_sinasc,
-          base_incompletude_deslocamento,
-          by = c("ano", "codmunres", "municipio", "grupo_kmeans", "uf", "regiao", "cod_r_saude", "r_saude", "cod_macro_r_saude", "macro_r_saude")
-        ),
-        base_incompletude_sim,
-        by = c("ano", "codmunres", "municipio", "grupo_kmeans", "uf", "regiao", "cod_r_saude", "r_saude", "cod_macro_r_saude", "macro_r_saude")
-      ),
-      base_incompletude_deslocamento
-    ),
-    base_incompletude_bloco7
-  ),
-  base_incompletude_bloco4_profissional
+chaves_incompletude <- c(
+  "ano", "codmunres", "municipio", "grupo_kmeans", "uf", "regiao",
+  "cod_r_saude", "r_saude", "cod_macro_r_saude", "macro_r_saude"
 )
+
+base_incompletude <- base_incompletude_sinasc |>
+  dplyr::full_join(base_incompletude_deslocamento, by = chaves_incompletude) |>
+  dplyr::full_join(base_incompletude_sim, by = chaves_incompletude) |>
+  dplyr::full_join(base_incompletude_bloco7, by = chaves_incompletude) |>
+  dplyr::full_join(base_incompletude_bloco4_profissional, by = chaves_incompletude)
 
 
 
