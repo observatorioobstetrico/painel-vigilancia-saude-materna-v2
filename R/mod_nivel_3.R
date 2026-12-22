@@ -721,16 +721,16 @@ mod_nivel_3_server <- function(id, filtros, titulo_localidade_aux){
             get(
               ifelse(
                 filtros()$nivel == "municipal",
-                glue::glue("sub_registro_{tolower(input$sistema_cobertura)}_muni_2015_2021"),
-                glue::glue("sub_registro_{tolower(input$sistema_cobertura)}_uf_regioes_2015_2021")
+                glue::glue("sub_registro_{tolower(input$sistema_cobertura)}_muni_2015_2024"),
+                glue::glue("sub_registro_{tolower(input$sistema_cobertura)}_uf_regioes_2015_2024")
               )
             )
           } else {
             get(
               ifelse(
                 filtros()$nivel == "municipal",
-                glue::glue("sub_registro_sim_muni_2015_2021"),
-                glue::glue("sub_registro_sim_uf_regioes_2015_2021")
+                glue::glue("sub_registro_sim_muni_2015_2024"),
+                glue::glue("sub_registro_sim_uf_regioes_2015_2024")
               )
             )
           }
@@ -738,8 +738,8 @@ mod_nivel_3_server <- function(id, filtros, titulo_localidade_aux){
           get(
             ifelse(
               filtros()$nivel == "municipal",
-              glue::glue("sub_registro_sinasc_muni_2015_2021"),
-              glue::glue("sub_registro_sinasc_uf_regioes_2015_2021")
+              glue::glue("sub_registro_sinasc_muni_2015_2024"),
+              glue::glue("sub_registro_sinasc_uf_regioes_2015_2024")
             )
           )
         }
@@ -748,7 +748,7 @@ mod_nivel_3_server <- function(id, filtros, titulo_localidade_aux){
       if (filtros()$nivel %in% c("municipal", "estadual", "regional", "nacional")) {
         base_cobertura() |>
           dplyr::filter(
-            ano >= filtros()$ano2[1] & ano <= min(2022, filtros()$ano2[2]),
+            ano >= filtros()$ano2[1] & ano <= min(2024, filtros()$ano2[2]),
             if (filtros()$nivel == "municipal") {
               municipio == filtros()$municipio & uf == filtros()$estado_municipio
             } else {
@@ -767,7 +767,7 @@ mod_nivel_3_server <- function(id, filtros, titulo_localidade_aux){
 
     data_referencia_cobertura <- reactive({
       data.frame(
-        ano = max(2015, filtros()$ano2[1]):min(2022, filtros()$ano2[2]),
+        ano = max(2015, filtros()$ano2[1]):min(2024, filtros()$ano2[2]),
         referencia = 90,
         localidade = "Referência (Ministério da Saúde)"
       )

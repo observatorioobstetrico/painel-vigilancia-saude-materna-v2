@@ -28,11 +28,30 @@ carrega_dados_parquet <- function(nome) {
         call. = FALSE
       )
     }
-    assign(
-      nome,
-      as.data.frame(arrow::read_parquet(caminho)),
-      envir = .dados_parquet_cache
-    )
+    dados <- as.data.frame(arrow::read_parquet(caminho))
+
+    # A coluna de afecções respiratórias no dia 0 mudou de posição no nome
+    # entre as versões da extração. Mantém uma única coluna canônica no app,
+    # sem exigir a regeneração imediata do parquet.
+    if (nome == "bloco7_dist_morbidade") {
+      coluna_antiga <- "morbidade_neonatal_grupos_afeccoes_0_dias_respiratorias"
+      coluna_canonica <- "morbidade_neonatal_grupos_0_dias_afeccoes_respiratorias"
+      if (coluna_antiga %in% names(dados)) {
+        if (coluna_canonica %in% names(dados)) {
+          usa_antiga <- !is.na(dados$ano) & dados$ano <= 2022
+          dados[[coluna_canonica]] <- ifelse(
+            usa_antiga,
+            dplyr::coalesce(dados[[coluna_antiga]], dados[[coluna_canonica]]),
+            dados[[coluna_canonica]]
+          )
+        } else {
+          names(dados)[names(dados) == coluna_antiga] <- coluna_canonica
+        }
+        dados[[coluna_antiga]] <- NULL
+      }
+    }
+
+    assign(nome, dados, envir = .dados_parquet_cache)
   }
   get(nome, envir = .dados_parquet_cache, inherits = FALSE)
 }
@@ -121,8 +140,8 @@ registra_bindings_dados <- function(pkg) {
   "bloco7_principais_perinatal",
   "bloco7_principais_neonatal",
   "base_incompletude",
-  "base_cobertura_muni_2015_2021",
-  "base_cobertura_uf_regioes_2015_2021",
+  "base_cobertura_muni_2015_2024",
+  "base_cobertura_uf_regioes_2015_2024",
   "base_referencia_baixo_peso",
   "malformacao",
   "rmm_corrigida"

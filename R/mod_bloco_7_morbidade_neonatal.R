@@ -693,13 +693,13 @@ mod_bloco_7_morbidade_neonatal_server <- function(id, filtros){
 
     data7_resumo_principais <- reactive({
       data_filtrada_morbidade_resumo() |>
-        dplyr::summarise_at(dplyr::vars(dplyr::contains("morbidade_neonatal_grupos")), sum) |>
+        dplyr::summarise_at(dplyr::vars(dplyr::contains("morbidade_neonatal_grupos")), ~ sum(.x, na.rm = TRUE)) |>
         dplyr::rowwise() |>
         dplyr::mutate(internacoes_neonatais_grupos_total = sum(dplyr::c_across(dplyr::matches(momento_internacoes(input = c(
           "morbidade_neonatal_grupos_0_dias",
           "morbidade_neonatal_grupos_1_6_dias",
           "morbidade_neonatal_grupos_7_27_dias"
-        )))))) |>
+        )))), na.rm = TRUE)) |>
         dplyr::mutate_at(dplyr::vars(dplyr::matches(momento_internacoes(input = c(
           "morbidade_neonatal_grupos_0_dias",
           "morbidade_neonatal_grupos_1_6_dias",
@@ -732,10 +732,10 @@ mod_bloco_7_morbidade_neonatal_server <- function(id, filtros){
             grepl("outros", grupo_cid10) ~ "Demais causas"
           ),
           porc_obitos = round(porc_obitos, 1)) |>
-        dplyr::filter(!grepl("outros|mal_definidas", grupo_cid10)) |>
+        dplyr::filter(!grupo_cid10 %in% c("Demais causas", "Mal-definidas")) |>
         dplyr::select(grupo_cid10, porc_obitos) |>
         dplyr::arrange(desc(porc_obitos)) |>
-        dplyr::slice(1:3)
+        dplyr::slice_head(n = 3)
     })
 
 
@@ -761,9 +761,9 @@ mod_bloco_7_morbidade_neonatal_server <- function(id, filtros){
       )
 
       data_filtrada_morbidade_graficos() |>
-        dplyr::summarise_at(dplyr::vars(dplyr::contains("morbidade_neonatal_grupos")), sum) |>
+        dplyr::summarise_at(dplyr::vars(dplyr::contains("morbidade_neonatal_grupos")), ~ sum(.x, na.rm = TRUE)) |>
         dplyr::rowwise() |>
-        dplyr::mutate(internacoes_neonatais_grupos_total = sum(dplyr::c_across(dplyr::matches(momento_internacoes(input = input$input_principais_momento)))), na.rm=T) |>
+        dplyr::mutate(internacoes_neonatais_grupos_total = sum(dplyr::c_across(dplyr::matches(momento_internacoes(input = input$input_principais_momento))), na.rm = TRUE)) |>
         dplyr::mutate_at(dplyr::vars(dplyr::matches(momento_internacoes(input = input$input_principais_momento))), ~ (. / internacoes_neonatais_grupos_total * 100)) |>
         tidyr::pivot_longer(
           cols = dplyr::matches(momento_internacoes(input = input$input_principais_momento)),
@@ -873,7 +873,7 @@ mod_bloco_7_morbidade_neonatal_server <- function(id, filtros){
       )
 
       data_filtrada_comp_morbidade_graficos() |>
-        dplyr::summarise_at(dplyr::vars(dplyr::contains("morbidade_neonatal_grupos")), sum) |>
+        dplyr::summarise_at(dplyr::vars(dplyr::contains("morbidade_neonatal_grupos")), ~ sum(.x, na.rm = TRUE)) |>
         dplyr::rowwise() |>
         dplyr::mutate(internacoes_neonatais_grupos_total = sum(dplyr::c_across(dplyr::matches(momento_internacoes(input = input$input_principais_momento))), na.rm=T)) |>
         dplyr::mutate_at(dplyr::vars(dplyr::matches(momento_internacoes(input = input$input_principais_momento))), ~ (. / internacoes_neonatais_grupos_total * 100)) |>
@@ -991,7 +991,7 @@ mod_bloco_7_morbidade_neonatal_server <- function(id, filtros){
           ano >= filtros()$ano2[1] & ano <= filtros()$ano2[2]
         ) |>
         dplyr::group_by(ano) |>
-        dplyr::summarise_at(dplyr::vars(dplyr::contains("morbidade_neonatal_grupos")), sum) |>
+        dplyr::summarise_at(dplyr::vars(dplyr::contains("morbidade_neonatal_grupos")), ~ sum(.x, na.rm = TRUE)) |>
         dplyr::rowwise() |>
         dplyr::mutate(internacoes_neonatais_grupos_total = sum(dplyr::c_across(dplyr::matches(momento_internacoes(input = input$input_principais_momento))), na.rm=T)) |>
         dplyr::mutate_at(dplyr::vars(dplyr::matches(momento_internacoes(input = input$input_principais_momento))), ~ (. / internacoes_neonatais_grupos_total * 100)) |>
