@@ -10,52 +10,68 @@ library(readr)
 codigos_municipios <- read.csv("data-raw/extracao-dos-dados/blocos/databases_auxiliares/tabela_aux_municipios.csv") |>
   pull(codmunres)
 
+# 2012-2024: consolidados; 2025-2026: preliminares.
+anos_consolidados <- 2012:2024
+anos_preliminares <- 2025:2026
+anos_novos <- c(anos_consolidados, anos_preliminares)
+
 # Criando um data.frame auxiliar que possui uma linha para cada combinação de município e ano
-df_aux_municipios <- data.frame(codmunres = rep(as.character(codigos_municipios), each = length(2023:2025)), ano = 2023:2025)
+df_aux_municipios <- data.frame(
+  codmunres = rep(as.character(codigos_municipios), each = length(anos_novos)),
+  ano = rep(anos_novos, times = length(codigos_municipios))
+)
 
 # Criando o data.frame que irá receber todos os dados dos gráficos do bloco 8
 df_bloco8_graficos <- df_aux_municipios
 
 
 # Garbage codes para óbitos maternos --------------------------------------
-## Baixando os dados do SIM-DOMAT de 2012 a 2022
-df_sim_domat_aux1 <- fetch_datasus(
-  year_start = 2023,
-  year_end = 2024,
+## Baixando os dados consolidados de 2012-2024 e preliminares de 2025-2026
+options(timeout = 600)
+
+links_sim_prelim <- setNames(
+  paste0(
+    "https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/csv/Mortalidade_Geral_",
+    anos_preliminares,
+    "_csv.zip"
+  ),
+  anos_preliminares
+)
+
+df_sim_preliminar <- lapply(names(links_sim_prelim), function(ano) {
+  fread(links_sim_prelim[[ano]], sep = ";", colClasses = "character") |>
+    clean_names() |>
+    mutate(ano = as.numeric(ano))
+}) |>
+  rbindlist(fill = TRUE) |>
+  as.data.frame()
+
+df_sim_domat_consolidado <- fetch_datasus(
+  year_start = min(anos_consolidados),
+  year_end = max(anos_consolidados),
   information_system = "SIM-DOMAT"
 ) |>
   clean_names()
 
-df_sim_domat_aux1 <- df_sim_domat_aux1 |> select(-c(estabdescr, nudiasobin,
-                                                    nudiasinf, fontesinf))
+df_sim_preliminar <- df_sim_preliminar |>
+  mutate(across(-ano, as.character))
 
-options(timeout = 600)
-
-sim_2024 <- fread("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/csv/DO25OPEN_csv.zip")
-
- sim_mat2024 <- sim_2024 |>
-   filter(
-     SEXO == "2",
-     ((CAUSABAS >= "O000"  &  CAUSABAS <= "O959") |
-        (CAUSABAS >= "O980"  &  CAUSABAS <= "O999") |
-        (CAUSABAS == "A34" & OBITOPUERP != "2") |
-        ((CAUSABAS >= "B200"  &  CAUSABAS <= "B249") & (OBITOGRAV == "1" | OBITOPUERP == "1")) |
-        (CAUSABAS == "D392" & (OBITOGRAV == "1" | OBITOPUERP == "1")) |
-        (CAUSABAS == "E230" & (OBITOGRAV == "1" | OBITOPUERP == "1")) |
-        ((CAUSABAS >= "F530"  &  CAUSABAS <= "F539") & (OBITOPUERP != "2")) |
-        (CAUSABAS == "M830" & OBITOPUERP != "2"))
-   ) |>
-   clean_names()
-
- sim_mat2024 <- sim_mat2024 |> select(-c(opor_do, tp_altera, cb_alt))
-
- df_sim_domat_aux1 <- df_sim_domat_aux1 |>
-   select(-c(#codmuncart,
-     #codcart, numregcart, dtregcart,
-             #dtrecorig, expdifdata, crm
-     ))
-
- df_sim_domat_aux <- rbind(df_sim_domat_aux1, sim_mat2024)
+df_sim_domat_aux <- bind_rows(
+  df_sim_domat_consolidado |> mutate(across(everything(), as.character)) |> select(-any_of(c("estabdescr", "nudiasobin", "nudiasinf", "fontesinf"))),
+  df_sim_preliminar |> filter(ano %in% anos_preliminares) |>
+    filter(
+      sexo == "2",
+      ((causabas >= "O000" & causabas <= "O959") |
+       (causabas >= "O980" & causabas <= "O999") |
+       (causabas == "A34" & obitopuerp != "2") |
+       ((causabas >= "B200" & causabas <= "B249") & (obitograv == "1" | obitopuerp == "1")) |
+       (causabas == "D392" & (obitograv == "1" | obitopuerp == "1")) |
+       (causabas == "E230" & (obitograv == "1" | obitopuerp == "1")) |
+       ((causabas >= "F530" & causabas <= "F539") & obitopuerp != "2") |
+       (causabas == "M830" & obitopuerp != "2"))
+    ) |>
+    select(-any_of(c("opor_do", "tp_altera", "cb_alt")))
+)
 
 ## Criando a variável de ano e limitando a variável 'causabas' a três caracteres
  df_sim_domat <- df_sim_domat_aux |>
@@ -74,7 +90,7 @@ sim_2024 <- fread("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/csv/
   group_by(across(!obitos_maternos_totais)) |>
    summarise(obitos_maternos_totais = sum(obitos_maternos_totais)) |>
    ungroup() |>
-   right_join(df_aux_municipios) |>
+   right_join(df_aux_municipios, by = c("codmunres", "ano")) |>
    arrange(codmunres)
 
 # ## Substituindo todos os NAs por 0 (gerados após o right join)
@@ -95,8 +111,8 @@ sim_2024 <- fread("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/csv/
    ) |>
    clean_names() |>
    rename_with(.fn = ~ paste0('garbage_materno_', .), .cols = -c(ano, codmunres)) |>
-   right_join(df_aux_municipios) |>
-   right_join(df_maternos_totais) |>
+   right_join(df_aux_municipios, by = c("codmunres", "ano")) |>
+   right_join(df_maternos_totais, by = c("codmunres", "ano")) |>
    arrange(codmunres)
 
  #Total de garbage codes
@@ -107,13 +123,13 @@ sim_2024 <- fread("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/csv/
    group_by(ano, codmunres) |>
    summarise(total_garbage_codes_maternos = sum(obitos))
 
- df_maternos_garbage <- left_join(df_maternos_garbage, df_maternos_garbage_frequencia)
+ df_maternos_garbage <- left_join(df_maternos_garbage, df_maternos_garbage_frequencia, by = c("codmunres", "ano"))
 
 # ## Substituindo todos os NAs por 0 (gerados após o right join)
  df_maternos_garbage[is.na(df_maternos_garbage)] <- 0
 
 # ## Juntando com o restante da base do bloco 8
- df_bloco8_graficos <- left_join(df_bloco8_graficos, df_maternos_garbage)
+ df_bloco8_graficos <- left_join(df_bloco8_graficos, df_maternos_garbage, by = c("codmunres", "ano"))
 
 ## Para a tabela de garbage codes em óbitos maternos
  df_cid10 <- read.csv("data-raw/extracao-dos-dados/blocos/databases_auxiliares/df_cid10_completo.csv")
@@ -159,25 +175,35 @@ sim_2024 <- fread("https://s3.sa-east-1.amazonaws.com/ckan.saude.gov.br/SIM/csv/
 
 
 # Garbage codes para óbitos fetais ----------------------------------------
-## Baixando os dados do SIM-DOFET de 2012 a 2022
+## Baixando os dados fetais separadamente (Mortalidade Geral não inclui fetais)
 df_sim_dofet_aux1 <- fetch_datasus(
-  year_start = 2023,
-  year_end = 2024,
+  year_start = min(anos_consolidados),
+  year_end = max(anos_consolidados),
   information_system = "SIM-DOFET"
 ) |>
-  clean_names()
-
-df_sim_dofet_aux1 <- df_sim_dofet_aux1 |>
-  select(-c(codmuncart, numregcart, codcart, dtregcart, estabdescr, medico, linhaa_o, linhab_o,
-            linhac_o, linhad_o, linhaii_o, dtrecorig, nudiasobin, nudiasinf, fontesinf #, crm
-            ))
-
-sim_dofet2024 <- sim_2024 |> filter(TIPOBITO == 1) |>
   clean_names() |>
-  select(-c(opor_do, tp_altera, cb_alt))
+  mutate(across(everything(), as.character))
 
+df_sim_dofet_preliminar <- fetch_datasus(
+  year_start = min(anos_preliminares),
+  year_end = max(anos_preliminares),
+  information_system = "SIM-DOFET"
+) |>
+  clean_names() |>
+  mutate(across(everything(), as.character))
 
-df_sim_dofet_aux <- rbind(df_sim_dofet_aux1, sim_dofet2024)
+df_sim_dofet_aux <- bind_rows(
+  df_sim_dofet_aux1,
+  df_sim_dofet_preliminar
+) |>
+  select(-any_of(c(
+    "codmuncart", "numregcart", "codcart", "dtregcart", "estabdescr", "medico",
+    "linhaa_o", "linhab_o", "linhac_o", "linhad_o", "linhaii_o", "dtrecorig",
+    "nudiasobin", "nudiasinf", "fontesinf", "opor_do", "tp_altera", "cb_alt"
+  )))
+
+stopifnot(all(anos_novos %in% as.numeric(substr(df_sim_dofet_aux$dtobito,
+  nchar(df_sim_dofet_aux$dtobito) - 3, nchar(df_sim_dofet_aux$dtobito)))))
 
 ## Criando a variável de ano, limitando a variável 'causabas' a três caracteres e filtrando apenas pelos óbitos fetais que consideramos
 df_sim_dofet <- df_sim_dofet_aux |>
@@ -213,7 +239,7 @@ df_fetais_totais <- df_sim_dofet |>
   group_by(across(!obitos_fetais_totais)) |>
   summarise(obitos_fetais_totais = sum(obitos_fetais_totais)) |>
   ungroup() |>
-  right_join(df_aux_municipios) |>
+  right_join(df_aux_municipios, by = c("codmunres", "ano")) |>
   arrange(codmunres)
 
 ## Substituindo todos os NAs por 0 (gerados após o right join)
@@ -226,20 +252,20 @@ df_fetais_totais_antes <- df_sim_dofet_antes |>
   group_by(across(!obitos_fetais_totais_antes)) |>
   summarise(obitos_fetais_totais_antes = sum(obitos_fetais_totais_antes)) |>
   ungroup() |>
-  right_join(df_aux_municipios) |>
+  right_join(df_aux_municipios, by = c("codmunres", "ano")) |>
   arrange(codmunres)
 
 ## Substituindo todos os NAs por 0 (gerados após o right join)
 df_fetais_totais_antes[is.na(df_fetais_totais_antes)] <- 0
 
 ## Criando um data.frame com os óbitos fetais totais durante o parto
-df_fetais_totais_durante <- df_sim_dofet |>
+df_fetais_totais_durante <- df_sim_dofet_durante |>
   select(codmunres, ano) |>
   mutate(obitos_fetais_totais_durante = 1) |>
   group_by(across(!obitos_fetais_totais_durante)) |>
   summarise(obitos_fetais_totais_durante = sum(obitos_fetais_totais_durante)) |>
   ungroup() |>
-  right_join(df_aux_municipios) |>
+  right_join(df_aux_municipios, by = c("codmunres", "ano")) |>
   arrange(codmunres)
 
 ## Substituindo todos os NAs por 0 (gerados após o right join)
@@ -260,8 +286,8 @@ df_fetais_garbage <- df_sim_dofet |>
    ) |>
    clean_names() |>
    rename_with(.fn = ~ paste0('garbage_fetal_', .), .cols = -c(ano, codmunres)) |>
-   right_join(df_aux_municipios) |>
-   right_join(df_fetais_totais) |>
+   right_join(df_aux_municipios, by = c("codmunres", "ano")) |>
+   right_join(df_fetais_totais, by = c("codmunres", "ano")) |>
    arrange(codmunres)
 
 # Agrupando a categoria "outros"
@@ -292,13 +318,13 @@ df_fetais_garbage_frequencia <- df_sim_dofet |>
   group_by(ano, codmunres) |>
   summarise(total_garbage_codes_fetais = sum(obitos))
 
-df_fetais_garbage <- left_join(df_fetais_garbage, df_fetais_garbage_frequencia)
+df_fetais_garbage <- left_join(df_fetais_garbage, df_fetais_garbage_frequencia, by = c("codmunres", "ano"))
 
 # ## Substituindo todos os NAs por 0 (gerados após o right join)
  df_fetais_garbage[is.na(df_fetais_garbage)] <- 0
 
 ## Juntando com o restante da base do bloco 8
-df_bloco8_graficos <- left_join(df_bloco8_graficos, df_fetais_garbage)
+df_bloco8_graficos <- left_join(df_bloco8_graficos, df_fetais_garbage, by = c("codmunres", "ano"))
 
 ## Removendo objetos já utilizados
 rm(df_fetais_garbage)
@@ -342,24 +368,19 @@ rm(df_fetais_garbage)
 
 # Garbage codes para óbitos neonatais -------------------------------------
 df_sim_doinf_aux1 <- fetch_datasus(
-  year_start = 2023,
-  year_end = 2024,
-  information_system = "SIM-DOINF",
+  year_start = min(anos_consolidados),
+  year_end = max(anos_consolidados),
+  information_system = "SIM-DOINF"
 ) |>
   clean_names()
 
-df_sim_doinf_aux1 <- df_sim_doinf_aux1|>
-  select(-c(estabdescr, nudiasobin, nudiasinf, fontesinf#, crm,
-            #codmuncart, codcart,
-            #numregcart, dtregcart, dtrecorig, expdifdata
-            ))
-
-sim_2024 <- sim_2024 |>
-  clean_names() |>
-  select(-c(opor_do, tp_altera, cb_alt))
-
-
-df_sim_doinf_aux <- rbind(df_sim_doinf_aux1, sim_2024)
+df_sim_doinf_aux <- bind_rows(
+  df_sim_doinf_aux1 |>
+    mutate(across(everything(), as.character)) |>
+    select(-any_of(c("estabdescr", "nudiasobin", "nudiasinf", "fontesinf"))),
+  df_sim_preliminar |>
+    select(-any_of(c("opor_do", "tp_altera", "cb_alt")))
+)
 
 
 ## Criando a variável de ano, limitando a variável 'causabas' a três caracteres e filtrando apenas os óbitos neonatais
@@ -368,7 +389,7 @@ df_sim_doinf <- df_sim_doinf_aux |>
     ano = as.numeric(substr(dtobito, nchar(dtobito) - 3, nchar(dtobito))),
   ) |>
   filter(
-    idade < 228
+    tipobito == "2", as.numeric(idade) < 228
   )
 
 df_sim_doinf_0_dias <- df_sim_doinf_aux |>
@@ -376,7 +397,7 @@ df_sim_doinf_0_dias <- df_sim_doinf_aux |>
     ano = as.numeric(substr(dtobito, nchar(dtobito) - 3, nchar(dtobito))),
   ) |>
   filter(
-    idade <= 200
+    tipobito == "2", as.numeric(idade) <= 200
   )
 
 df_sim_doinf_1_6_dias <- df_sim_doinf_aux |>
@@ -384,7 +405,7 @@ df_sim_doinf_1_6_dias <- df_sim_doinf_aux |>
     ano = as.numeric(substr(dtobito, nchar(dtobito) - 3, nchar(dtobito))),
   ) |>
   filter(
-    idade > 200 & idade < 207
+    tipobito == "2", as.numeric(idade) > 200 & as.numeric(idade) < 207
   )
 
 df_sim_doinf_7_27_dias <- df_sim_doinf_aux |>
@@ -392,7 +413,7 @@ df_sim_doinf_7_27_dias <- df_sim_doinf_aux |>
     ano = as.numeric(substr(dtobito, nchar(dtobito) - 3, nchar(dtobito))),
   ) |>
   filter(
-    idade > 206 & idade < 228
+    tipobito == "2", as.numeric(idade) > 206 & as.numeric(idade) < 228
   )
 
 ## Criando um data.frame com os óbitos neonatais totais
@@ -402,7 +423,7 @@ df_neonatais_totais <- df_sim_doinf |>
   group_by(across(!obitos_neonatais_totais)) |>
   summarise(obitos_neonatais_totais = sum(obitos_neonatais_totais)) |>
   ungroup() |>
-  right_join(df_aux_municipios) |>
+  right_join(df_aux_municipios, by = c("codmunres", "ano")) |>
   arrange(codmunres)
 
 ## Substituindo todos os NAs por 0 (gerados após o right join)
@@ -410,52 +431,52 @@ df_neonatais_totais[is.na(df_neonatais_totais)] <- 0
 
 ## Criando um data.frame com os óbitos neonatais precoces totais
 df_neonatais_totais_precoce <- df_sim_doinf |>
-  filter(idade < 207 | as.numeric(peso) < 1000) |>
+  filter(as.numeric(idade) < 207 | as.numeric(peso) < 1000) |>
   select(codmunres, ano) |>
   mutate(obitos_neonatais_precoce_totais = 1) |>
   group_by(across(!obitos_neonatais_precoce_totais)) |>
   summarise(obitos_neonatais_precoce_totais = sum(obitos_neonatais_precoce_totais)) |>
   ungroup() |>
-  right_join(df_aux_municipios) |>
+  right_join(df_aux_municipios, by = c("codmunres", "ano")) |>
   arrange(codmunres)
 
 ## Substituindo todos os NAs por 0 (gerados após o right join)
 df_neonatais_totais_precoce[is.na(df_neonatais_totais_precoce)] <- 0
 
 ## Criando um data.frame com os óbitos neonatais totais com 0 dias de vida
-df_neonatais_totais_0_dias <- df_sim_doinf |>
+df_neonatais_totais_0_dias <- df_sim_doinf_0_dias |>
   select(codmunres, ano) |>
   mutate(obitos_neonatais_totais_0_dias = 1) |>
   group_by(across(!obitos_neonatais_totais_0_dias)) |>
   summarise(obitos_neonatais_totais_0_dias = sum(obitos_neonatais_totais_0_dias)) |>
   ungroup() |>
-  right_join(df_aux_municipios) |>
+  right_join(df_aux_municipios, by = c("codmunres", "ano")) |>
   arrange(codmunres)
 
 ## Substituindo todos os NAs por 0 (gerados após o right join)
 df_neonatais_totais_0_dias[is.na(df_neonatais_totais_0_dias)] <- 0
 
 ## Criando um data.frame com os óbitos neonatais totais com 0 dias de vida
-df_neonatais_totais_1_6_dias <- df_sim_doinf |>
+df_neonatais_totais_1_6_dias <- df_sim_doinf_1_6_dias |>
   select(codmunres, ano)|>
   mutate(obitos_neonatais_totais_1_6_dias = 1) |>
   group_by(across(!obitos_neonatais_totais_1_6_dias)) |>
   summarise(obitos_neonatais_totais_1_6_dias = sum(obitos_neonatais_totais_1_6_dias)) |>
   ungroup() |>
-  right_join(df_aux_municipios) |>
+  right_join(df_aux_municipios, by = c("codmunres", "ano")) |>
   arrange(codmunres)
 
 ## Substituindo todos os NAs por 0 (gerados após o right join)
 df_neonatais_totais_1_6_dias[is.na(df_neonatais_totais_1_6_dias)] <- 0
 
 ## Criando um data.frame com os óbitos neonatais totais com 0 dias de vida
-df_neonatais_totais_7_27_dias <- df_sim_doinf |>
+df_neonatais_totais_7_27_dias <- df_sim_doinf_7_27_dias |>
   select(codmunres, ano)|>
   mutate(obitos_neonatais_totais_7_27_dias = 1) |>
   group_by(across(!obitos_neonatais_totais_7_27_dias)) |>
   summarise(obitos_neonatais_totais_7_27_dias = sum(obitos_neonatais_totais_7_27_dias)) |>
   ungroup() |>
-  right_join(df_aux_municipios) |>
+  right_join(df_aux_municipios, by = c("codmunres", "ano")) |>
   arrange(codmunres)
 
 ## Substituindo todos os NAs por 0 (gerados após o right join)
@@ -463,7 +484,7 @@ df_neonatais_totais_7_27_dias[is.na(df_neonatais_totais_7_27_dias)] <- 0
 
 
 ## Juntando com o restante da base do bloco 8
-df_bloco8_graficos <- left_join(df_bloco8_graficos, df_neonatais_totais_precoce)
+df_bloco8_graficos <- left_join(df_bloco8_graficos, df_neonatais_totais_precoce, by = c("codmunres", "ano"))
 
 ## Criando um data.frame com os óbitos neonatais preenchidos com garbage codes
   # df_sim_doinf_garbage <- df_sim_doinf |>
@@ -506,8 +527,8 @@ df_bloco8_graficos <- left_join(df_bloco8_graficos, df_neonatais_totais_precoce)
    ) |>
    clean_names() |>
    rename_with(.fn = ~ paste0('garbage_neonatal_', .), .cols = -c(ano, codmunres)) |>
-   right_join(df_aux_municipios) |>
-   right_join(df_neonatais_totais) |>
+   right_join(df_aux_municipios, by = c("codmunres", "ano")) |>
+   right_join(df_neonatais_totais, by = c("codmunres", "ano")) |>
    arrange(codmunres)
 
  # Agrupando a categoria "outros"
@@ -538,13 +559,13 @@ df_bloco8_graficos <- left_join(df_bloco8_graficos, df_neonatais_totais_precoce)
    group_by(ano, codmunres) |>
    summarise(total_garbage_codes_neonatais = sum(obitos))
 
- df_neonatais_garbage <- left_join(df_neonatais_garbage, df_neonatais_garbage_frequencia)
+ df_neonatais_garbage <- left_join(df_neonatais_garbage, df_neonatais_garbage_frequencia, by = c("codmunres", "ano"))
 
 # ## Substituindo todos os NAs por 0 (gerados após o right join)
  df_neonatais_garbage[is.na(df_neonatais_garbage)] <- 0
 
 # ## Juntando com o restante da base do bloco 8
- df_bloco8_graficos <- left_join(df_bloco8_graficos, df_neonatais_garbage)
+ df_bloco8_graficos <- left_join(df_bloco8_graficos, df_neonatais_garbage, by = c("codmunres", "ano"))
 
 # ## Removendo objetos já utilizados
  rm(df_neonatais_garbage)
@@ -580,8 +601,11 @@ df_bloco8_graficos <- left_join(df_bloco8_graficos, df_neonatais_totais_precoce)
      (((gestacao != "1" & !is.na(gestacao) & gestacao != "9") | (as.numeric(semagestac) >= 22 & as.numeric(semagestac) != 99)) | (as.numeric(peso) >= 500)) & obitoparto == 2
    )
 
- df_sim_perinatal <- rbind(df_sim_perinatal_fetal, df_sim_doinf_0_dias) |>
-   rbind(df_sim_doinf_1_6_dias)
+ df_sim_perinatal <- bind_rows(
+   df_sim_perinatal_fetal |> select(codmunres, ano, causabas),
+   df_sim_doinf_0_dias |> select(codmunres, ano, causabas),
+   df_sim_doinf_1_6_dias |> select(codmunres, ano, causabas)
+ )
 
 
  ## Criando um data.frame com os óbitos perinatais totais
@@ -591,7 +615,7 @@ df_bloco8_graficos <- left_join(df_bloco8_graficos, df_neonatais_totais_precoce)
    group_by(across(!obitos_perinatais_totais)) |>
    summarise(obitos_perinatais_totais = sum(obitos_perinatais_totais)) |>
    ungroup() |>
-   right_join(df_aux_municipios) |>
+   right_join(df_aux_municipios, by = c("codmunres", "ano")) |>
    arrange(codmunres)
 
  ## Substituindo todos os NAs por 0 (gerados após o right join)
@@ -604,7 +628,7 @@ df_bloco8_graficos <- left_join(df_bloco8_graficos, df_neonatais_totais_precoce)
    group_by(across(!obitos_perinatais_totais_antes)) |>
    summarise(obitos_perinatais_totais_antes = sum(obitos_perinatais_totais_antes)) |>
    ungroup() |>
-   right_join(df_aux_municipios) |>
+   right_join(df_aux_municipios, by = c("codmunres", "ano")) |>
    arrange(codmunres)
 
  ## Substituindo todos os NAs por 0 (gerados após o right join)
@@ -617,7 +641,7 @@ df_bloco8_graficos <- left_join(df_bloco8_graficos, df_neonatais_totais_precoce)
    group_by(across(!obitos_perinatais_totais_durante)) |>
    summarise(obitos_perinatais_totais_durante = sum(obitos_perinatais_totais_durante)) |>
    ungroup() |>
-   right_join(df_aux_municipios) |>
+   right_join(df_aux_municipios, by = c("codmunres", "ano")) |>
    arrange(codmunres)
 
  ## Substituindo todos os NAs por 0 (gerados após o right join)
@@ -638,8 +662,8 @@ df_bloco8_graficos <- left_join(df_bloco8_graficos, df_neonatais_totais_precoce)
    ) |>
    clean_names() |>
    rename_with(.fn = ~ paste0('garbage_perinatal_', .), .cols = -c(ano, codmunres)) |>
-   right_join(df_aux_municipios) |>
-   right_join(df_perinatais_totais) |>
+   right_join(df_aux_municipios, by = c("codmunres", "ano")) |>
+   right_join(df_perinatais_totais, by = c("codmunres", "ano")) |>
    arrange(codmunres)
 
  # Agrupando a categoria "outros"
@@ -670,36 +694,51 @@ df_bloco8_graficos <- left_join(df_bloco8_graficos, df_neonatais_totais_precoce)
    group_by(ano, codmunres) |>
    summarise(total_garbage_codes_perinatais = sum(obitos))
 
- df_perinatais_garbage <- left_join(df_perinatais_garbage, df_perinatais_garbage_frequencia)
+ df_perinatais_garbage <- left_join(df_perinatais_garbage, df_perinatais_garbage_frequencia, by = c("codmunres", "ano"))
 
  # ## Substituindo todos os NAs por 0 (gerados após o right join)
  df_perinatais_garbage[is.na(df_perinatais_garbage)] <- 0
 
  ## Juntando com o restante da base do bloco 8
- df_bloco8_graficos <- left_join(df_bloco8_graficos, df_perinatais_garbage)
+ df_bloco8_graficos <- left_join(df_bloco8_graficos, df_perinatais_garbage, by = c("codmunres", "ano"))
 
  ## Removendo objetos já utilizados
  rm(df_perinatais_garbage)
 
 
- # Salvando a base de dados completa na pasta data-raw/csv -----------------
+ # Validando e salvando a série completa (sem juntar o CSV histórico) --------
 
- df_bloco8_graficos_2023 <- df_bloco8_graficos
+ df_bloco8_graficos_total <- df_bloco8_graficos |>
+   mutate(codmunres = as.numeric(codmunres)) |>
+   arrange(ano, codmunres)
 
- df_bloco8_graficos_antigo <- read_csv("data-raw/csv/indicadores_bloco8_graficos_garbage_code_2012-2024.csv") |>
-   filter(ano <= 2022) #|>
-   #select(all_of(names(df_bloco8_graficos_2023)))
+ stopifnot(
+   nrow(df_bloco8_graficos_total) == length(unique(codigos_municipios)) * length(anos_novos),
+   !anyDuplicated(df_bloco8_graficos_total[c("codmunres", "ano")]),
+   !anyNA(df_bloco8_graficos_total),
+   setequal(df_bloco8_graficos_total$ano, anos_novos)
+ )
 
+ # Conferência das somas de garbage codes por município e ano
+ stopifnot(all(vapply(c("materno", "fetal", "neonatal", "perinatal"), function(tipo) {
+   total <- switch(tipo, materno = "total_garbage_codes_maternos",
+     fetal = "total_garbage_codes_fetais", neonatal = "total_garbage_codes_neonatais",
+     perinatal = "total_garbage_codes_perinatais")
+   categorias <- startsWith(names(df_bloco8_graficos_total), paste0("garbage_", tipo, "_"))
+   all(rowSums(df_bloco8_graficos_total[, categorias, drop = FALSE]) ==
+     df_bloco8_graficos_total[[total]])
+ }, logical(1))))
 
- df_bloco8_graficos_2023$codmunres <- as.numeric(df_bloco8_graficos_2023$codmunres)
- df_bloco8_graficos_total <- full_join(df_bloco8_graficos_antigo, df_bloco8_graficos_2023)
- df_bloco8_graficos_total[is.na(df_bloco8_graficos_total)] <- 0
+ resumo_bloco8 <- df_bloco8_graficos_total |>
+   group_by(ano) |>
+   summarise(across(matches("^(obitos_|total_garbage_codes_)"), sum), .groups = "drop")
+ print(resumo_bloco8, n = Inf, width = Inf)
+ stopifnot(all(resumo_bloco8$obitos_fetais_totais > 0),
+           all(resumo_bloco8$obitos_neonatais_totais > 0),
+           all(resumo_bloco8$obitos_maternos_totais > 0))
 
- write.csv(df_bloco8_graficos_total, "data-raw/csv/indicadores_bloco8_graficos_garbage_code_2012-2025.csv", row.names = FALSE)
-
-
-
-
+ # Exportação manual após conferir o resumo e comparar com o CSV antigo.
+ # write.csv(df_bloco8_graficos_total, "data-raw/csv/indicadores_bloco8_graficos_garbage_code_2012-2026.csv", row.names = FALSE)
 
 
  ################### CÓDIGOS NÃO MAIS USADOS
@@ -2545,3 +2584,76 @@ df_bloco8_graficos <- left_join(df_bloco8_graficos, df_neonatais_totais_precoce)
 #
 # write.csv(df_neonatais_morbidade_garbage_novo, gzfile("data-raw/csv/indicadores_bloco8_graficos_garbage_code_morbidade_2012-2024.csv.gz", row.names = FALSE))
 
+
+################ GARBAGE CODES PARA MORBIDADE NEONATAL ----------------------
+## Usa df_aih_internacoes_wide criado pelo bloco7_morbidade_neonatal.R.
+## Não depende da tabela aih nem do arquivo work.sqlite.
+
+df_garbage_codes <- read.csv(
+  "data-raw/extracao-dos-dados/blocos/databases_auxiliares/df_garbage_codes.csv"
+) |>
+  janitor::clean_names()
+
+stopifnot(exists("df_aih_internacoes_wide"))
+
+df_aih_internacoes_wide_morbidade <- df_aih_internacoes_wide |>
+  dplyr::mutate(
+    codmunres = as.character(codmunres),
+    ano = as.numeric(ano)
+  )
+
+df_internacoes_neonatais_totais_2024_2026 <- df_aih_internacoes_wide_morbidade |>
+  dplyr::filter(ano %in% 2024:2026) |>
+  dplyr::count(codmunres, ano, name = "internacoes_neonatais_totais") |>
+  dplyr::right_join(
+    df_aux_municipios |> dplyr::filter(ano %in% 2024:2026),
+    by = c("codmunres", "ano")
+  ) |>
+  dplyr::mutate(internacoes_neonatais_totais = tidyr::replace_na(internacoes_neonatais_totais, 0))
+
+df_neonatais_morbidade_garbage_2024_2026 <- df_aih_internacoes_wide_morbidade |>
+  dplyr::filter(ano %in% 2024:2026, causabas %in% df_garbage_codes$causabas) |>
+  dplyr::left_join(
+    df_garbage_codes |> dplyr::select(causabas, grupo_cid10),
+    by = "causabas"
+  ) |>
+  dplyr::count(codmunres, ano, grupo_cid10, name = "internacoes") |>
+  tidyr::pivot_wider(
+    names_from = grupo_cid10,
+    values_from = internacoes,
+    values_fill = 0
+  ) |>
+  janitor::clean_names() |>
+  dplyr::rename_with(
+    ~ paste0("garbage_morbidade_neonatal_", .x),
+    .cols = -c(ano, codmunres)
+  ) |>
+  dplyr::right_join(
+    df_aux_municipios |> dplyr::filter(ano %in% 2024:2026),
+    by = c("codmunres", "ano")
+  ) |>
+  dplyr::right_join(
+    df_internacoes_neonatais_totais_2024_2026,
+    by = c("codmunres", "ano")
+  ) |>
+  dplyr::mutate(dplyr::across(dplyr::everything(), ~ tidyr::replace_na(.x, 0))) |>
+  dplyr::arrange(codmunres, ano)
+
+df_morbidade_neonatal_historico <- data.table::fread(
+  "data-raw/csv/indicadores_bloco8_graficos_garbage_code_morbidade_2012-2024.csv"
+) |>
+  dplyr::filter(ano < 2024) |>
+  dplyr::mutate(codmunres = as.character(codmunres))
+
+df_morbidade_neonatal <- dplyr::bind_rows(
+  df_morbidade_neonatal_historico,
+  df_neonatais_morbidade_garbage_2024_2026
+) |>
+  dplyr::mutate(codmunres = as.numeric(codmunres)) |>
+  dplyr::arrange(ano, codmunres)
+
+write.csv(
+  df_morbidade_neonatal,
+  gzfile("data-raw/csv/indicadores_bloco8_graficos_garbage_code_morbidade_2012-2026.csv.gz"),
+  row.names = FALSE
+)

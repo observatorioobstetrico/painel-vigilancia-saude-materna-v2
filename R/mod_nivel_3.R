@@ -924,7 +924,7 @@ mod_nivel_3_server <- function(id, filtros, titulo_localidade_aux){
             )
           ) |>
           dplyr::ungroup() |>
-          dplyr::filter(ano <= ifelse(infos_indicador()$bloco == "bloco6", 2024,
+          dplyr::filter(ano <= ifelse(infos_indicador()$bloco == "bloco6", 2026,
                                       ifelse(grepl("bloco4_deslocamento", infos_indicador()$bloco), 2020, 2026)))
       }
     })
@@ -975,7 +975,7 @@ mod_nivel_3_server <- function(id, filtros, titulo_localidade_aux){
             )
           ) |>
           dplyr::ungroup() |>
-          dplyr::filter(ano <= ifelse(infos_indicador()$bloco == "bloco6", 2024,
+          dplyr::filter(ano <= ifelse(infos_indicador()$bloco == "bloco6", 2026,
                                       ifelse(grepl("bloco4_deslocamento", infos_indicador()$bloco), 2020, 2026)))
       }
     })

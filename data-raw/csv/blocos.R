@@ -412,11 +412,11 @@ bloco7_dist_morbidade[is.na(bloco7_dist_morbidade)] <- 0
 # Criando as bases de indicadores de qualidade da informação --------------
 ## Para os indicadores de garbage codes -----------------------------------
 ### Lendo o arquivo contendo todos os indicadores de garbage code para mortalidade
-base_garbage_code_mortalidade_aux <- read.csv("data-raw/csv/indicadores_bloco8_graficos_garbage_code_2012-2025.csv") |>
+base_garbage_code_mortalidade_aux <- read.csv("data-raw/csv/indicadores_bloco8_graficos_garbage_code_2012-2026.csv") |>
   janitor::clean_names()
 
 ### Lendo o arquivo contendo todos os indicadores de garbage code para morbidade
-base_garbage_code_morbidade_aux <- read.csv(gzfile("data-raw/csv/indicadores_bloco8_graficos_garbage_code_morbidade_2012-2024.csv")) |>
+base_garbage_code_morbidade_aux <- read.csv(gzfile("data-raw/csv/indicadores_bloco8_graficos_garbage_code_morbidade_2012-2026.csv.gz")) |>
   janitor::clean_names()
 
 ### Juntando as duas bases
@@ -634,4 +634,3 @@ usar_dados_parquet(base_referencia_baixo_peso)
 usethis::use_data(tabela_indicadores, overwrite = TRUE)  #Utilizada no nível 3
 usethis::use_data(tabela_radar, overwrite = TRUE)  #Utilizada no gráfico de radar
 usar_dados_parquet(rmm_corrigida)
-
